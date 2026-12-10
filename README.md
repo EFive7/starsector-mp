@@ -1,6 +1,10 @@
 # Starsector Multiplayer (SS-MP) v0.3
 
+**简体中文** | [English](README_EN.md)
+
 **《远行星号》Starsector 0.98a-RC8 实时权威多人联机 Mod**
+
+> 📢 本 Mod 已同步发布于 [远行星号中文论坛（Fossic）](https://www.fossic.org/thread-22283-1-1.html)，欢迎前往论坛主贴交流反馈或通过 GitHub Issues 提交问题。
 
 SS-MP v0.3 采用「**专用无头权威战役服 + 独立特遣队 + 并发多战场 Worker**」架构。所有玩家以平等身份接入由 `ss-server` 权威托管的同一个真引擎星域，无需任何玩家挂机充当房主；大家可在原生大地图上各自自由探索、贸易与接战，同时随时切入队友战局驰援或观战。
 

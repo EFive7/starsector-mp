@@ -1,0 +1,12 @@
+/build/
+/dist/
+/runtime/
+/release/
+/ss-server/src-lwjgl/
+/ss-server/logs/
+/ss-server/mods/
+/ss-server/saves/
+/ss-server/screenshots/
+/ss-server/runtime/
+__pycache__/
+*.class

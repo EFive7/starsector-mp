@@ -1,0 +1,5 @@
+{
+  "plugins": {
+    "ssMpCampaignBridge": "ssmp.client.MpCampaignBridgePlugin"
+  }
+}

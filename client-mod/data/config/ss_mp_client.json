@@ -1,0 +1,8 @@
+{
+  "serverHost": "127.0.0.1",
+  "serverCertificateSha256": "",
+  "serverPort": 25565,
+  "playerName": "Pilot",
+  "accessToken": "",
+  "autoHotAlign": true
+}
