@@ -26,13 +26,13 @@ public final class SsServerMain {
             System.setProperty("com.fs.starfarer.settings.paths.logs", ".");
         }
         if (System.getProperty("com.fs.starfarer.settings.paths.saves") == null) {
-            System.setProperty("com.fs.starfarer.settings.paths.saves", "..\\saves");
+            System.setProperty("com.fs.starfarer.settings.paths.saves", "../saves");
         }
         if (System.getProperty("com.fs.starfarer.settings.paths.screenshots") == null) {
-            System.setProperty("com.fs.starfarer.settings.paths.screenshots", "..\\screenshots");
+            System.setProperty("com.fs.starfarer.settings.paths.screenshots", "../screenshots");
         }
         if (System.getProperty("com.fs.starfarer.settings.paths.mods") == null) {
-            System.setProperty("com.fs.starfarer.settings.paths.mods", "..\\mods");
+            System.setProperty("com.fs.starfarer.settings.paths.mods", "../mods");
         }
 
         javax.imageio.ImageIO.setUseCache(false);

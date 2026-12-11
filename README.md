@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3
+# Starsector Multiplayer (SS-MP) v0.3.1
 
 **简体中文** | [English](README_EN.md)
 
@@ -12,7 +12,16 @@ SS-MP v0.3 采用「**专用无头权威战役服 + 独立特遣队 + 并发多�
 
 ---
 
-## 核心特性（v0.3.0）
+## v0.3.1 更新内容
+
+- **Windows 零命令行图形化「SS-MP 开服助手」**：新增 `ss-server/SS-MP开服助手.bat`（配合 `server-gui.ps1`），支持点选/记忆游戏目录、从本机一键导入战役存档、全中文参数配置、自动读取/实时捕获 64 位 TLS 指纹并一键复制 `IP:端口#指纹` 给队友 `F10` 粘贴，同时提供安全存盘停服与运行中快捷管理按钮。
+- **Linux 无头云服务器正式支持**：新增 `ss-server/start-server.sh`（自动 `xvfb-run` 包装）、跨平台路径/JVM 适配、`SIGTERM`/`SIGINT` 优雅存盘退出钩子及 `Server-Linux.zip` 独立部署包。
+- **可热切换的强攻友好/中立 NPC 舰队开关**：新增 `campaign-allow-attack-neutral`（默认开启）及控制台运行时热切换 `campaign attack-neutral [on|off]`，实时同步全服客户端两步确认强行接战选项。
+- **单人在线接战修复与控制台优化**：修复全服仅 1 名玩家在线接战时误触发 `resetBattle()` 导致「目标战局已结束或不可用」的问题；`READY!` 横幅与 `status` 命令新增 `TLS SHA-256` 回显；修复控制台标准输入首行 UTF-8 BOM 导致未知命令的问题。
+
+---
+
+## 核心特性（v0.3 系列）
 
 - **专用无头权威战役服（Dedicated Headless Server）**
   - `ss-server` 通过定制无头 LWJGL 垫片直接运行真实 Starsector 战役引擎（`HeadlessCampaignEngine`），统一托管星历推进、AI 舰队、市场经济、外交变化、战斗结算与存盘。
@@ -60,18 +69,21 @@ starsector-mp/
 
 ## 快速安装与联机使用
 
-前往 [Releases](../../releases) 下载对应压缩包（包含客户端版、服务端版与完整整合包）：
+前往 [Releases](../../releases) 下载对应压缩包（包含客户端版、Windows 服务端版、Linux 无头服务端版与完整整合包）：
 
 ### 1. 开服端部署（`ss-server`）
-1. 将 `ss-server` 解压到独立目录（请勿直接放入 Starsector 游戏根目录内）。
-2. 复制一份纯原版 `0.98a-RC8` 战役存档至服务端 `saves\` 目录，并在 `ss-server\server.properties` 中设置 `campaign-save=存档目录名`（也可留空，启动后在控制台执行 `campaign load <目录>`）。
-3. 运行 `start-server.bat "你的Starsector路径"`。
-4. 在防火墙或内网穿透中仅放行单个 TCP `25565` 端口，并将控制台打印的 64 位 `serverCertificateSha256` 证书指纹发给所有联机玩家。
+- **Windows（推荐图形开服助手）**：
+  1. 将 `ss-server` 解压到独立目录（请勿直接放入 Starsector 游戏根目录内）。
+  2. 双击 `ss-server\SS-MP开服助手.bat` 启动图形界面，点选 Starsector 安装目录，点击「从本机游戏导入存档...」导入纯原版 `0.98a-RC8` 战役存档，配置好端口/人数/规则后点「一键启动服务端」。
+  3. 防火墙或内网穿透仅放行单个 TCP `25565` 端口，在右侧直接点「一键复制 IP:端口#指纹」发给队友即可（也可改用命令行执行 `start-server.bat "你的Starsector路径"`）。
+- **Linux 无头云服务器**：
+  1. 安装轻量虚拟帧缓冲 `xvfb`（如 `sudo apt-get install -y xvfb`），将官方 Linux 版 Starsector 与 `ss-server` 分别解压到独立目录并执行 `chmod +x start-server.sh`。
+  2. 放入纯原版存档并编辑 `server.properties` 后，放行单个 TCP `25565`，运行 `./start-server.sh /opt/starsector`（自动 `xvfb-run`），推荐配合 `tmux` 或 `systemd` 常驻。
 
 ### 2. 客户端安装与进服（`ss-mp-client`）
-1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.0`）。
+1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.1`）。
 2. **推荐**直接双击 `Starsector\mods\ss-mp-client\start-coop-client.bat` 启动游戏（会在后台静默拉起存档同步守护进程，随游戏退出自动关闭）。
-3. 主菜单按 `F10`（或点击左下角入口），填写**互不重名**的玩家昵称、服务器地址、端口、64 位 TLS 指纹（本机 `127.0.0.1` 可留空）与房间口令并保存。
+3. 主菜单按 `F10`（或点击左下角入口），填写**互不重名**的玩家昵称，或直接点击 `PASTE` 粘贴房主发来的 `IP:端口#指纹`，按需填入房间口令并保存。
 4. 进入任意本地存档大地图后按 `F7` -> 选择「一键拉取服务端最新共享存档」，自动写入独立槽位 `save_ssmp_coop` 并打开读档界面；读取该共享存档后再次按 `F7` -> 选择「接入 v0.3 专用无头服务端联机」即可生成独立特遣队。
 
 ---
@@ -96,7 +108,7 @@ starsector-mp/
 - `help` | `status` | `players` | `say <消息>` | `stop`
 - `campaign load <目录>` | `campaign save [目录]` | `campaign status` | `campaign players`
 - `campaign battles` | `campaign bounties [refresh]` | `campaign credits <昵称> <数值|+增|-减>`
-- `campaign respawn <昵称>` | `campaign gates` | `campaign unlock-gates` | `campaign pause` / `resume`
+- `campaign respawn <昵称>` | `campaign gates` | `campaign unlock-gates` | `campaign attack-neutral [on|off]` | `campaign pause` / `resume`
 
 ---
 

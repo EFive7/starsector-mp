@@ -8,6 +8,12 @@ import java.util.HexFormat;
 import javax.net.ssl.*;
 
 final class ServerIdentity {
+    private static volatile String cachedSha256 = "";
+
+    static String getCachedSha256() {
+        return cachedSha256;
+    }
+
     static SSLContext load() throws IOException {
         try {
             if (System.getProperty("javax.net.ssl.keyStore") != null) return SSLContext.getDefault();
@@ -32,10 +38,12 @@ final class ServerIdentity {
                 String password = Files.readString(secret).trim();
                 if (!Files.exists(identity)) {
                     String tool = System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool";
+                    Path bundledTool = Path.of(System.getProperty("java.home"), "bin", tool);
+                    String toolCmd = Files.isRegularFile(bundledTool) ? bundledTool.toString() : tool;
                     Path temp = Files.createTempDirectory(directory, "key-");
                     Path store = temp.resolve("new.p12");
                     try {
-                        ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", tool).toString(),
+                        ProcessBuilder builder = new ProcessBuilder(toolCmd,
                                 "-genkeypair", "-alias", "server", "-dname", "CN=Starsector Multiplayer",
                                 "-keyalg", "EC", "-groupname", "secp256r1", "-validity", "3650",
                                 "-keystore", store.toString(), "-storetype", "PKCS12", "-storepass:env", "SSMP_STORE_PASS");
@@ -51,7 +59,9 @@ final class ServerIdentity {
                 SSLContext context = SSLContext.getInstance("TLS");
                 context.init(km.getKeyManagers(), null, null);
                 byte[] digest = MessageDigest.getInstance("SHA-256").digest(keys.getCertificate("server").getEncoded());
-                System.out.println("[ss-server] serverCertificateSha256=" + HexFormat.of().formatHex(digest));
+                String sha256 = HexFormat.of().formatHex(digest);
+                cachedSha256 = sha256;
+                System.out.println("[ss-server] serverCertificateSha256=" + sha256);
                 return context;
             }
         } catch (InterruptedException e) {

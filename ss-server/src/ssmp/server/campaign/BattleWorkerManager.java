@@ -593,45 +593,47 @@ public final class BattleWorkerManager {
 
             boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
             Path javaExe = Paths.get(System.getProperty("java.home"), "bin", isWindows ? "java.exe" : "java");
-            String javaLibPath = System.getProperty("java.library.path", "native\\windows");
-            String savesPath = System.getProperty("com.fs.starfarer.settings.paths.saves", "..\\saves");
-            String screenshotsPath = System.getProperty("com.fs.starfarer.settings.paths.screenshots", "..\\screenshots");
-            String modsPath = System.getProperty("com.fs.starfarer.settings.paths.mods", "..\\mods");
+            String defaultNative = isWindows ? "native\\windows" : "native/linux";
+            String javaLibPath = System.getProperty("java.library.path", defaultNative);
+            String savesPath = System.getProperty("com.fs.starfarer.settings.paths.saves", "../saves");
+            String screenshotsPath = System.getProperty("com.fs.starfarer.settings.paths.screenshots", "../screenshots");
+            String modsPath = System.getProperty("com.fs.starfarer.settings.paths.mods", "../mods");
             String classpath = System.getProperty("java.class.path");
 
-            ProcessBuilder pb = new ProcessBuilder(
-                    javaExe.toString(),
-                    "-noverify",
-                    "-XX:+UnlockDiagnosticVMOptions",
-                    "-XX:-BytecodeVerificationLocal",
-                    "-XX:-BytecodeVerificationRemote",
-                    "-Xmx" + config.campaignWorkerMemoryMb + "m",
-                    "-Xms256m",
-                    "-Djava.library.path=" + javaLibPath,
-                    "-Djava.util.Arrays.useLegacyMergeSort=true",
-                    "--enable-preview",
-                    "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
-                    "--add-opens=java.base/java.nio=ALL-UNNAMED",
-                    "--add-opens=java.base/java.util=ALL-UNNAMED",
-                    "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
-                    "--add-opens=java.base/java.util.concurrent.locks=ALL-UNNAMED",
-                    "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED",
-                    "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
-                    "--add-opens=java.base/java.lang.ref=ALL-UNNAMED",
-                    "--add-opens=java.base/java.text=ALL-UNNAMED",
-                    "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
-                    "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
-                    "--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED",
-                    "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED",
-                    "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
-                    "-Dss.server.config=" + cfgFile.toString(),
-                    "-Dcom.fs.starfarer.settings.paths.logs=" + workerDir.toString(),
-                    "-Dcom.fs.starfarer.settings.paths.saves=" + savesPath,
-                    "-Dcom.fs.starfarer.settings.paths.screenshots=" + screenshotsPath,
-                    "-Dcom.fs.starfarer.settings.paths.mods=" + modsPath,
-                    "-cp", classpath,
-                    "ssmp.server.SsServerMain"
-            );
+            List<String> cmd = new ArrayList<>();
+            cmd.add(javaExe.toString());
+            cmd.add("-noverify");
+            cmd.add("-XX:+UnlockDiagnosticVMOptions");
+            cmd.add("-XX:-BytecodeVerificationLocal");
+            cmd.add("-XX:-BytecodeVerificationRemote");
+            cmd.add("-Xmx" + config.campaignWorkerMemoryMb + "m");
+            cmd.add("-Xms256m");
+            cmd.add("-Djava.library.path=" + javaLibPath);
+            cmd.add("-Djava.util.Arrays.useLegacyMergeSort=true");
+            cmd.add("--enable-preview");
+            cmd.add("--add-opens=java.base/sun.nio.ch=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.nio=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.util=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.util.concurrent=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.util.concurrent.locks=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.lang.reflect=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.lang.ref=ALL-UNNAMED");
+            cmd.add("--add-opens=java.base/java.text=ALL-UNNAMED");
+            cmd.add("--add-opens=java.desktop/java.awt.font=ALL-UNNAMED");
+            cmd.add("--add-opens=java.desktop/java.awt=ALL-UNNAMED");
+            cmd.add("--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED");
+            cmd.add("--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED");
+            cmd.add("--add-exports=java.base/sun.nio.ch=ALL-UNNAMED");
+            cmd.add("-Dss.server.config=" + cfgFile.toString());
+            cmd.add("-Dcom.fs.starfarer.settings.paths.logs=" + workerDir.toString());
+            cmd.add("-Dcom.fs.starfarer.settings.paths.saves=" + savesPath);
+            cmd.add("-Dcom.fs.starfarer.settings.paths.screenshots=" + screenshotsPath);
+            cmd.add("-Dcom.fs.starfarer.settings.paths.mods=" + modsPath);
+            cmd.add("-cp");
+            cmd.add(classpath);
+            cmd.add("ssmp.server.SsServerMain");
+            ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(new File(System.getProperty("user.dir", ".")));
             pb.redirectErrorStream(true);
             slot.port = port;

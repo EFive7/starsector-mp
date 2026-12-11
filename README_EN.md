@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3
+# Starsector Multiplayer (SS-MP) v0.3.1
 
 [简体中文](README.md) | **English**
 
@@ -12,7 +12,16 @@ SS-MP v0.3 uses a **Dedicated Headless Authoritative Campaign Server + Independe
 
 ---
 
-## Key Features (v0.3.0)
+## What's New in v0.3.1
+
+- **Windows GUI Host Helper (`SS-MP开服助手.bat`)**: Zero-CLI Chinese Windows WinForms launcher (`server-gui.ps1`) with Starsector folder auto-detection/picker, one-click save import from local `Starsector\saves\`, full visual `server.properties` editing, auto TLS fingerprint detection + one-click `IP:Port#Fingerprint` copy, graceful save-and-stop handling, and quick live management buttons.
+- **Official Linux Headless Server Support**: Added `ss-server/start-server.sh` (auto-wrapping with `xvfb-run`), cross-platform path/JDK handling, `SIGTERM`/`SIGINT` graceful save-on-exit hook, and standalone `Server-Linux` archive.
+- **Hot-Toggleable Attack-Neutral Switch**: Added `campaign-allow-attack-neutral` (`true` by default) and live console toggle `campaign attack-neutral [on|off]`, syncing a two-step forced-engage confirmation dialog across connected clients.
+- **Solo-Player Engage Fix & Console Polish**: Fixed an issue where engaging as the sole online player prematurely triggered `resetBattle()` when switching from campaign to battle connection; echoed `TLS SHA-256` inside the `READY!` banner and `status` output; stripped leading UTF-8 BOM from stdin console commands.
+
+---
+
+## Key Features (v0.3 Series)
 
 - **Dedicated Headless Authoritative Campaign Server (`ss-server`)**
   - Runs the real Starsector campaign engine headlessly (`HeadlessCampaignEngine`) via custom LWJGL shims, authoritatively driving campaign time, AI fleets, markets, diplomacy, battle resolution, and world saves—no player host required.
@@ -60,18 +69,21 @@ starsector-mp/
 
 ## Quick Start
 
-Download the release archives from [Releases](../../releases) (`Client`, `Server`, or `Full`):
+Download the release archives from [Releases](../../releases) (`Client`, `Server`, `Server-Linux`, or `Full`):
 
 ### 1. Server Setup (`ss-server`)
-1. Extract `ss-server` into a standalone directory (**do not** place it inside your Starsector installation root).
-2. Copy a vanilla `0.98a-RC8` campaign save folder into the server's `saves\` directory and set `campaign-save=<saveFolderName>` in `ss-server\server.properties` (or leave it blank and run `campaign load <dir>` in the server console).
-3. Run `start-server.bat "C:\Path\To\Starsector"`.
-4. Forward/allow **only one** TCP port (`25565` by default) and share the printed 64-character `serverCertificateSha256` fingerprint with players.
+- **Windows (Recommended GUI Host Helper)**:
+  1. Extract `ss-server` into a standalone directory (**do not** place it inside your Starsector installation root).
+  2. Double-click `ss-server\SS-MP开服助手.bat`, select your Starsector directory, click the save-import button to copy a vanilla `0.98a-RC8` save, adjust settings, and click Start.
+  3. Forward/allow **only one** TCP port (`25565` by default) and click the one-click copy button (`IP:Port#Fingerprint`) to share with friends for `F10` paste (or run `start-server.bat "C:\Path\To\Starsector"` in CLI).
+- **Linux Headless Cloud Server**:
+  1. Install `xvfb` (`sudo apt-get install -y xvfb`), extract Starsector Linux and `ss-server` into separate directories, and run `chmod +x start-server.sh`.
+  2. Place your vanilla save in `saves/`, edit `server.properties`, allow TCP `25565`, and launch `./start-server.sh /opt/starsector` (recommended under `tmux` or `systemd`).
 
 ### 2. Client Installation & Joining (`ss-mp-client`)
-1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.0`) in the launcher.
+1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.1`) in the launcher.
 2. **Recommended**: Launch the game by double-clicking `Starsector\mods\ss-mp-client\start-coop-client.bat` (starts the background save-sync daemon silently and exits automatically with the game).
-3. In the main menu, press `F10` (or click the bottom-left button) to set a unique player name, server address, port, 64-char TLS fingerprint (optional for `127.0.0.1`), and access token, then save.
+3. In the main menu, press `F10` (or click the bottom-left button) to set a unique player name and paste the host's `IP:Port#Fingerprint` string (or enter host/port/fingerprint manually) plus access token, then save.
 4. Load into any campaign map, press `F7` -> pull the latest shared server save (stored safely in `save_ssmp_coop`), load that save, then press `F7` -> join the v0.3 dedicated headless server to spawn your task force.
 
 ---
@@ -96,7 +108,7 @@ Download the release archives from [Releases](../../releases) (`Client`, `Server
 - `help` | `status` | `players` | `say <message>` | `stop`
 - `campaign load <dir>` | `campaign save [dir]` | `campaign status` | `campaign players`
 - `campaign battles` | `campaign bounties [refresh]` | `campaign credits <player> <amount|+delta|-delta>`
-- `campaign respawn <player>` | `campaign gates` | `campaign unlock-gates` | `campaign pause` / `resume`
+- `campaign respawn <player>` | `campaign gates` | `campaign unlock-gates` | `campaign attack-neutral [on|off]` | `campaign pause` / `resume`
 
 ---
 

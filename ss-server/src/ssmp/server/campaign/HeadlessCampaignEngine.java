@@ -196,7 +196,7 @@ public final class HeadlessCampaignEngine {
     }
 
     public File getSavesRootDir() {
-        String savesPath = System.getProperty("com.fs.starfarer.settings.paths.saves", "..\\saves");
+        String savesPath = System.getProperty("com.fs.starfarer.settings.paths.saves", "../saves");
         return new File(savesPath).getAbsoluteFile();
     }
 

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$StarsectorDir = $env:STARSECTOR_DIR,
     [switch]$Package
 )
@@ -53,6 +53,9 @@ if ($LASTEXITCODE -ne 0) { throw "Headless packaging failed" }
 if ($LASTEXITCODE -ne 0) { throw "Server packaging failed" }
 Copy-Item -LiteralPath "$root\ss-server\prepare-core.ps1" -Destination $distSrv -Force
 Copy-Item -LiteralPath "$root\ss-server\start-server.bat" -Destination "$distSrv\start-server.bat" -Force
+Copy-Item -LiteralPath "$root\ss-server\start-server.sh" -Destination "$distSrv\start-server.sh" -Force
+Copy-Item -LiteralPath "$root\ss-server\server-gui.ps1" -Destination "$distSrv\server-gui.ps1" -Force
+Copy-Item -LiteralPath "$root\ss-server\SS-MP开服助手.bat" -Destination "$distSrv\SS-MP开服助手.bat" -Force
 if (!(Test-Path -LiteralPath "$distSrv\server.properties")) {
     Copy-Item -LiteralPath "$root\ss-server\server.properties" -Destination $distSrv
 }
@@ -106,7 +109,7 @@ Copy-Item -LiteralPath "$core\data\missions\ambush\icon.jpg" -Destination "$dist
 
 if ($Package) {
     Compress-Archive -Force -LiteralPath "$distCli" -DestinationPath "$root\dist\ss-mp-client.zip"
-    Compress-Archive -Force -LiteralPath "$distSrv\ss-server.jar", "$distSrv\lwjgl-headless.jar", "$distSrv\start-server.bat", "$distSrv\prepare-core.ps1", "$root\ss-server\server.properties" -DestinationPath "$root\dist\ss-server.zip"
+    Compress-Archive -Force -LiteralPath "$distSrv\ss-server.jar", "$distSrv\lwjgl-headless.jar", "$distSrv\start-server.bat", "$distSrv\start-server.sh", "$distSrv\prepare-core.ps1", "$distSrv\server-gui.ps1", "$distSrv\SS-MP开服助手.bat", "$root\ss-server\server.properties" -DestinationPath "$root\dist\ss-server.zip"
 }
 
 Write-Host "BUILD COMPLETE!" -ForegroundColor Green

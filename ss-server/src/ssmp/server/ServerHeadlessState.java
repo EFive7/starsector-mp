@@ -8,12 +8,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import ssmp.protocol.WorldSnapshot;
 import ssmp.server.campaign.HeadlessCampaignHost;
 
 public final class ServerHeadlessState implements AppState {
     private volatile boolean running = true;
+    private volatile boolean shuttingDownFromHook = false;
+    private final CountDownLatch shutdownDone = new CountDownLatch(1);
     private final ConcurrentLinkedQueue<String> consoleCommands = new ConcurrentLinkedQueue<>();
 
     @Override
@@ -49,6 +53,10 @@ public final class ServerHeadlessState implements AppState {
         System.out.println("============================================================");
         System.out.println("  Starsector Authoritative Server (ss-server) READY!");
         System.out.println("  Listening TCP: " + config.bindHost + ":" + config.port);
+        String tlsSha256 = ServerIdentity.getCachedSha256();
+        if (tlsSha256 != null && !tlsSha256.isEmpty()) {
+            System.out.println("  TLS SHA-256:   " + tlsSha256);
+        }
         System.out.println("  Sim Tick Rate: " + config.tickRate + " Hz | Snapshot Rate: " + config.snapshotRate + " Hz");
         if (campaignHost.isActive()) {
             System.out.println("  Headless Campaign: " + campaignHost.getStatusSummary());
@@ -64,6 +72,17 @@ public final class ServerHeadlessState implements AppState {
 
         long nextTickNs = System.nanoTime();
         int snapshotPhase = 0;
+
+        Thread shutdownHook = new Thread(() -> {
+            shuttingDownFromHook = true;
+            running = false;
+            try {
+                shutdownDone.await(15, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }, "ss-server-shutdown");
+        Runtime.getRuntime().addShutdownHook(shutdownHook);
 
         try {
             while (running) {
@@ -126,9 +145,18 @@ public final class ServerHeadlessState implements AppState {
             System.out.println("[ss-server] Server stopped.");
         }
 
-        System.out.flush();
-        System.err.flush();
-        System.exit(0);
+        shutdownDone.countDown();
+        if (!shuttingDownFromHook) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {}
+            System.out.flush();
+            System.err.flush();
+            System.exit(0);
+        } else {
+            System.out.flush();
+            System.err.flush();
+        }
         return AppDriver.EXIT_STATE;
     }
 
@@ -137,6 +165,9 @@ public final class ServerHeadlessState implements AppState {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
                 String line;
                 while (running && (line = br.readLine()) != null) {
+                    if (line.startsWith("\uFEFF")) {
+                        line = line.substring(1);
+                    }
                     String cmd = line.trim();
                     if (!cmd.isEmpty()) {
                         consoleCommands.add(cmd);
@@ -155,11 +186,15 @@ public final class ServerHeadlessState implements AppState {
             if ("help".equals(low)) {
                 System.out.println("Commands: help | status | players | reset | say <msg> | stop");
                 System.out.println("  campaign status | campaign players | campaign battles | campaign bounties [refresh] | campaign credits <name> <amt>");
-                System.out.println("  campaign respawn <name> | campaign gates | campaign unlock-gates | campaign find-hostile [n]");
+                System.out.println("  campaign respawn <name> | campaign gates | campaign unlock-gates | campaign attack-neutral [on|off] | campaign find-hostile [n]");
                 System.out.println("  campaign load <dir> | campaign save [dir] | campaign pause | campaign resume | campaign unload");
             } else if ("status".equals(low)) {
                 System.out.print(battle.getStatusSummary());
                 System.out.println(campaignHost.getStatusSummary());
+                String tlsSha256 = ServerIdentity.getCachedSha256();
+                if (tlsSha256 != null && !tlsSha256.isEmpty()) {
+                    System.out.println("[ss-server] serverCertificateSha256=" + tlsSha256);
+                }
             } else if ("players".equals(low) || "list".equals(low)) {
                 System.out.println(net.getPlayersSummary());
             } else if ("reset".equals(low)) {
@@ -179,6 +214,13 @@ public final class ServerHeadlessState implements AppState {
                 System.out.println("[ss-server] GATES_UNLOCKED=" + count);
             } else if ("campaign gates".equals(low)) {
                 System.out.println(campaignHost.findGateSummary());
+            } else if ("campaign attack-neutral".equals(low)) {
+                System.out.println("[ss-server] Allow attack neutral/friendly fleets: "
+                        + (campaignHost.isAllowAttackNeutral() ? "ON" : "OFF"));
+            } else if ("campaign attack-neutral on".equals(low) || "campaign attack-neutral true".equals(low)) {
+                System.out.println(campaignHost.setAllowAttackNeutral(true));
+            } else if ("campaign attack-neutral off".equals(low) || "campaign attack-neutral false".equals(low)) {
+                System.out.println(campaignHost.setAllowAttackNeutral(false));
             } else if (low.startsWith("campaign respawn ")) {
                 String target = cmd.substring("campaign respawn ".length()).trim();
                 System.out.println(campaignHost.respawnPlayerFleet(target));

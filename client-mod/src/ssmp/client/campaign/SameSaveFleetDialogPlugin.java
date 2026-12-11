@@ -15,6 +15,9 @@ import ssmp.protocol.ShadowCampaignState;
 
 final class SameSaveFleetDialogPlugin implements InteractionDialogPlugin {
     private static final String OPT_ENGAGE = "OPT_ENGAGE";
+    private static final String OPT_FORCE_ATTACK_ASK = "OPT_FORCE_ATTACK_ASK";
+    private static final String OPT_FORCE_ATTACK_CONFIRM = "OPT_FORCE_ATTACK_CONFIRM";
+    private static final String OPT_FORCE_ATTACK_BACK = "OPT_FORCE_ATTACK_BACK";
     private static final String OPT_FOLLOW = "OPT_FOLLOW";
     private static final String OPT_CLOSE = "OPT_CLOSE";
 
@@ -22,6 +25,7 @@ final class SameSaveFleetDialogPlugin implements InteractionDialogPlugin {
     private final String hostFleetId;
     private final int role;
     private final boolean hostile;
+    private boolean confirmingForceAttack = false;
     private InteractionDialogAPI dialog;
 
     SameSaveFleetDialogPlugin(CampaignFleetAPI targetFleet) {
@@ -44,12 +48,19 @@ final class SameSaveFleetDialogPlugin implements InteractionDialogPlugin {
         if (sector != null && sector.getPlayerFleet() != null && dialog.getVisualPanel() != null) {
             dialog.getVisualPanel().showFleetInfo(null, sector.getPlayerFleet(), null, targetFleet);
         }
+        renderMenu();
+    }
+
+    private void renderMenu() {
+        if (dialog == null) return;
         TextPanelAPI text = dialog.getTextPanel();
         OptionPanelAPI opts = dialog.getOptionPanel();
         text.clear();
         opts.clearOptions();
 
         String fname = targetFleet.getName() != null ? targetFleet.getName() : "舰队";
+        String factionName = (targetFleet.getFaction() != null && targetFleet.getFaction().getDisplayName() != null)
+                ? targetFleet.getFaction().getDisplayName() : "";
         text.addPara("SS-MP v0.3 联机舰队遭遇", Color.CYAN);
         if (role == ShadowCampaignState.ROLE_ALLY_TF) {
             text.addPara("这是联机队友的特遣队：" + fname, Color.CYAN);
@@ -59,8 +70,19 @@ final class SameSaveFleetDialogPlugin implements InteractionDialogPlugin {
             text.addPara("发现敌对舰队：" + fname, Color.ORANGE);
             text.addPara("发起拦截后，将由服务端权威启动多人实时独立战场（战利品、星币与悬赏均按归属自动结算）。", Color.LIGHT_GRAY);
             opts.addOption("发起多人实时拦截战斗", OPT_ENGAGE);
+        } else if (!CampaignShadowManager.isServerAllowAttackNeutral()) {
+            text.addPara("遇到友方/中立舰队：" + fname + "（位置与状态由专用服务端实时同步）。", Color.LIGHT_GRAY);
+            text.addPara("（服务端当前已关闭主动攻击友好/中立舰队）", Color.GRAY);
+        } else if (confirmingForceAttack) {
+            String factionTag = factionName.isEmpty() ? "" : ("（所属势力：" + factionName + "）");
+            text.addPara("警告：强行攻击 " + fname + factionTag + " 属于主动宣战行为！", Color.RED);
+            text.addPara("开火后将由服务端立即下调全服玩家与该势力的外交关系并转为敌对，且可能招致该势力巡逻队追击。", Color.ORANGE);
+            opts.addOption("确认宣战并立即发起拦截战斗", OPT_FORCE_ATTACK_CONFIRM);
+            opts.addOption("取消并返回", OPT_FORCE_ATTACK_BACK);
+            return;
         } else {
             text.addPara("遇到友方/中立舰队：" + fname + "（位置与状态由专用服务端实时同步）。", Color.LIGHT_GRAY);
+            opts.addOption("【警告】强行攻击该友好/中立舰队（将转为敌对）", OPT_FORCE_ATTACK_ASK);
         }
         opts.addOption("脱离接触 / 关闭", OPT_CLOSE);
     }
@@ -71,7 +93,22 @@ final class SameSaveFleetDialogPlugin implements InteractionDialogPlugin {
         String cmd = String.valueOf(optionData);
         if (OPT_ENGAGE.equals(cmd)) {
             dialog.dismiss();
-            CampaignShadowManager.engageSameSaveReplica(hostFleetId);
+            CampaignShadowManager.engageSameSaveReplica(hostFleetId, false);
+            return;
+        }
+        if (OPT_FORCE_ATTACK_ASK.equals(cmd)) {
+            confirmingForceAttack = true;
+            renderMenu();
+            return;
+        }
+        if (OPT_FORCE_ATTACK_BACK.equals(cmd)) {
+            confirmingForceAttack = false;
+            renderMenu();
+            return;
+        }
+        if (OPT_FORCE_ATTACK_CONFIRM.equals(cmd)) {
+            dialog.dismiss();
+            CampaignShadowManager.engageSameSaveReplica(hostFleetId, true);
             return;
         }
         if (OPT_FOLLOW.equals(cmd)) {

@@ -428,10 +428,11 @@ public final class ServerNetworkManager {
         if (shadowSubscribers.remove(removed.playerId) && isLocalCampaignHostActive()) {
             localCampaignHost.onSubscriberLeave(removed.playerId);
         }
+        boolean waitingDetachedEntry = detachedEncounterMode && roomPhase == RoomState.CAMPAIGN_CLAIM;
         boolean noBattlePlayersLeft = countNonShadowSessions() == 0
                 && (roomPhase == RoomState.IN_BATTLE
                 || (roomPhase == RoomState.CAMPAIGN_CLAIM && !detachedEncounterMode));
-        if (sessions.isEmpty()
+        if ((sessions.isEmpty() && !waitingDetachedEntry)
                 || noBattlePlayersLeft
                 || (roomPhase == RoomState.SELECTING && !roomState("").bothTeamsPresent())) {
             resetBattle();

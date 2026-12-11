@@ -289,7 +289,18 @@ public final class CampaignShadowManager implements EveryFrameScript, CampaignIn
         );
     }
 
+    static boolean isServerAllowAttackNeutral() {
+        if (activeInstance == null || activeInstance.sameSaveController == null) {
+            return true;
+        }
+        return activeInstance.sameSaveController.isServerAllowAttackNeutral();
+    }
+
     static void engageSameSaveReplica(String hostFleetId) {
+        engageSameSaveReplica(hostFleetId, false);
+    }
+
+    static void engageSameSaveReplica(String hostFleetId, boolean forceHostile) {
         if (activeInstance == null || activeInstance.mode != MODE_FRIEND
                 || activeInstance.friendSubState != FRIEND_SUB_SAME_SAVE
                 || activeInstance.network == null || !activeInstance.network.isConnected()
@@ -298,6 +309,7 @@ public final class CampaignShadowManager implements EveryFrameScript, CampaignIn
         }
         ShadowCampaignState.ShadowCmd cmd = new ShadowCampaignState.ShadowCmd();
         cmd.cmdType = ShadowCampaignState.CMD_ENGAGE_FLEET;
+        cmd.paramByte = (byte) (forceHostile ? 1 : 0);
         cmd.locationSeq = activeInstance.sameSaveController.getSyncedLocationSeq();
         cmd.targetEntityId = hostFleetId;
         activeInstance.network.sendShadowCmd(cmd);

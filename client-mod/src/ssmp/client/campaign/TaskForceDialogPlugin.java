@@ -112,6 +112,7 @@ final class TaskForceDialogPlugin implements InteractionDialogPlugin {
             ShadowCampaignState.ShadowTickData tick = sameSave.getLastTick();
             boolean indepWallet = sameSave.isIndependentWalletMode();
             text.addPara("当前身份：v0.3 专用无头服务端联机（" + (indepWallet ? "独立钱包" : "共享星币")
+                    + " | 强攻中立：" + (sameSave.isServerAllowAttackNeutral() ? "允许" : "禁止")
                     + "） | 连接状态：" + (connected ? "已连入服务器" : "连接中..."),
                     connected ? Color.GREEN : Color.YELLOW);
             if (tick != null) {

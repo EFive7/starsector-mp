@@ -164,12 +164,38 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
     private long lastAutoDriftPublishMs = 0L;
     private long lastAutosaveMs = 0L;
     private long lastPersistTimeMs = 0L;
+    private boolean allowAttackNeutral;
 
     public HeadlessCampaignHost(ServerConfig config, ServerNetworkManager net) {
         this.config = config;
         this.net = net;
         this.engine = new HeadlessCampaignEngine();
         this.workerManager = new BattleWorkerManager(config);
+        this.allowAttackNeutral = config == null || config.campaignAllowAttackNeutral;
+    }
+
+    public synchronized boolean isAllowAttackNeutral() {
+        return allowAttackNeutral;
+    }
+
+    public synchronized String setAllowAttackNeutral(boolean enabled) {
+        this.allowAttackNeutral = enabled;
+        if (config != null) {
+            config.campaignAllowAttackNeutral = enabled;
+        }
+        if (isActive()) {
+            ShadowCampaignState.ShadowCmd meta = new ShadowCampaignState.ShadowCmd();
+            meta.cmdType = ShadowCampaignState.CMD_HOST_META;
+            meta.fromPlayerId = 0;
+            meta.paramByte = (byte) (config != null && config.campaignSharedWallet ? 2 : 3);
+            meta.locationSeq = enabled ? 1 : 2;
+            meta.targetEntityId = "";
+            net.sendLocalShadowCmd(0, meta);
+            sendBattleNotice(0, enabled
+                    ? "[SS-MP] 服务端已开启：允许主动强攻友好/中立舰队。"
+                    : "[SS-MP] 服务端已关闭：禁止主动攻击友好/中立舰队。");
+        }
+        return "[ss-server] Allow attack neutral/friendly fleets: " + (enabled ? "ON" : "OFF");
     }
 
     @Override
@@ -200,6 +226,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         StringBuilder sb = new StringBuilder();
         sb.append(engine.getStatusSummary()).append(" | OnlinePlayers=").append(slots.size());
         sb.append(" | ActiveBattles=").append(activeEncounters.size());
+        sb.append(" | AttackNeutral=").append(allowAttackNeutral ? "ON" : "OFF");
         sb.append(" | ").append(workerManager.getStatusSummary());
         if (!activeEncounters.isEmpty()) {
             sb.append(" [");
@@ -777,6 +804,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         meta.cmdType = ShadowCampaignState.CMD_HOST_META;
         meta.fromPlayerId = slot.playerId;
         meta.paramByte = (byte) (config.campaignSharedWallet ? 2 : 3);
+        meta.locationSeq = allowAttackNeutral ? 1 : 2;
         meta.targetEntityId = safeSeedString(sector);
         net.sendLocalShadowCmd(slot.playerId, meta);
         syncBountiesToPlayer(sector, slot);
@@ -901,15 +929,48 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
                 boolean hostile = (playerFaction != null && enemy.getFaction() != null)
                         ? playerFaction.isHostileTo(enemy.getFaction())
                         : enemy.isHostileTo(slot.fleet);
+                boolean forceAttack = (cmd.paramByte == 1);
                 if (!hostile) {
-                    sendBattleNotice(slot.playerId, "[SS-MP] 目标并非敌对舰队，无法发起拦截。");
-                    break;
+                    if (!allowAttackNeutral) {
+                        sendBattleNotice(slot.playerId, "[SS-MP] 服务器已禁止主动攻击友好/中立舰队。");
+                        break;
+                    }
+                    if (!forceAttack) {
+                        sendBattleNotice(slot.playerId, "[SS-MP] 目标并非敌对舰队，请在遭遇对话中确认强行攻击。");
+                        break;
+                    }
                 }
                 float dist = Misc.getDistance(slot.fleet.getLocation(), enemy.getLocation());
                 float maxRange = slot.fleet.getRadius() + enemy.getRadius() + 550f;
                 if (dist > maxRange) {
                     sendBattleNotice(slot.playerId, "[SS-MP] 距离目标敌舰过远，请驾船靠近后再发起拦截！");
                     break;
+                }
+                if (selectCombatMembers(slot.fleet).isEmpty() || selectCombatMembers(enemy).isEmpty()) {
+                    sendBattleNotice(slot.playerId, "[SS-MP] 双方无可出战的作战舰船，无法开战。");
+                    break;
+                }
+                if (!hostile && forceAttack) {
+                    FactionAPI enemyFaction = enemy.getFaction();
+                    if (enemyFaction != null
+                            && !Factions.PLAYER.equals(enemyFaction.getId())
+                            && !Factions.NEUTRAL.equals(enemyFaction.getId())) {
+                        enemyFaction.adjustRelationship(Factions.PLAYER, -0.35f);
+                        if (!enemyFaction.isHostileTo(Factions.PLAYER)) {
+                            enemyFaction.setRelationship(Factions.PLAYER, -0.50f);
+                        }
+                        broadcastRelDeltaIfNeeded(sector, false, 0);
+                        String fName = enemyFaction.getDisplayName() != null ? enemyFaction.getDisplayName() : enemyFaction.getId();
+                        String eName = enemy.getName() != null ? enemy.getName() : "舰队";
+                        String warnMsg = slot.playerName + " 强行攻击了 " + fName + " 舰队（" + eName + "），全服与该势力已转为敌对！";
+                        ShadowCampaignState.ShadowCmd chat = new ShadowCampaignState.ShadowCmd();
+                        chat.cmdType = ShadowCampaignState.CMD_CHAT_MESSAGE;
+                        chat.paramByte = 2;
+                        chat.fromPlayerName = "外交";
+                        chat.targetEntityId = warnMsg;
+                        net.sendLocalShadowCmd(0, chat);
+                        sendBattleNotice(0, "[SS-MP] " + warnMsg);
+                    }
                 }
                 startDetachedEncounter(sector, slot, enemy);
                 break;

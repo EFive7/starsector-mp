@@ -190,6 +190,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
     private String hardDriftSeenFp = "";
     private boolean dedicatedServerMode = false;
     private boolean independentWalletMode = false;
+    private boolean serverAllowAttackNeutral = true;
 
     private final ConcurrentLinkedQueue<CampaignFleetAPI> pendingDespawn = new ConcurrentLinkedQueue<>();
     private final Map<String, CampaignFleetAPI> replicaFleets = new HashMap<>();
@@ -392,6 +393,10 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
         return independentWalletMode;
     }
 
+    boolean isServerAllowAttackNeutral() {
+        return serverAllowAttackNeutral;
+    }
+
     void onBackgroundSaveDownloaded(int saveId, int kb, String hostName, String seed) {
         bgSaveDownloaded = true;
         hasNewHostSaveReady = true;
@@ -558,6 +563,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
         hardDriftSeenFp = "";
         dedicatedServerMode = false;
         independentWalletMode = false;
+        serverAllowAttackNeutral = true;
     }
 
     private void freezeLocalWorld(SectorAPI sector) {
@@ -1277,6 +1283,11 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
                 }
             }
         } else if (cmd.cmdType == ShadowCampaignState.CMD_HOST_META) {
+            if (cmd.locationSeq == 1) {
+                serverAllowAttackNeutral = true;
+            } else if (cmd.locationSeq == 2) {
+                serverAllowAttackNeutral = false;
+            }
             String hostSeed = cmd.targetEntityId != null ? cmd.targetEntityId : "";
             String localSeed = sector != null && sector.getSeedString() != null ? sector.getSeedString() : "";
             if (!hostSeed.isEmpty() && hostSeed.equals(localSeed)) {

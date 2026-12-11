@@ -28,6 +28,7 @@ public final class ServerConfig {
     public int campaignMaxBattleWorkers = 2;
     public int campaignWorkerMemoryMb = 768;
     public boolean campaignUnlockAllGates = false;
+    public boolean campaignAllowAttackNeutral = true;
 
     public static ServerConfig loadOrCreate(File file) {
         ServerConfig cfg = new ServerConfig();
@@ -62,6 +63,9 @@ public final class ServerConfig {
                 String ug = p.getProperty("campaign-unlock-all-gates", String.valueOf(cfg.campaignUnlockAllGates)).trim();
                 if ("true".equalsIgnoreCase(ug) || "false".equalsIgnoreCase(ug)) cfg.campaignUnlockAllGates = Boolean.parseBoolean(ug);
                 else invalid("campaign-unlock-all-gates", cfg.campaignUnlockAllGates);
+                String aan = p.getProperty("campaign-allow-attack-neutral", String.valueOf(cfg.campaignAllowAttackNeutral)).trim();
+                if ("true".equalsIgnoreCase(aan) || "false".equalsIgnoreCase(aan)) cfg.campaignAllowAttackNeutral = Boolean.parseBoolean(aan);
+                else invalid("campaign-allow-attack-neutral", cfg.campaignAllowAttackNeutral);
             } catch (Exception e) {
                 System.err.println("[ss-server] Warning: failed to parse server.properties, using defaults: " + e.getMessage());
             }
@@ -83,6 +87,7 @@ public final class ServerConfig {
             p.setProperty("campaign-max-battle-workers", String.valueOf(cfg.campaignMaxBattleWorkers));
             p.setProperty("campaign-worker-memory-mb", String.valueOf(cfg.campaignWorkerMemoryMb));
             p.setProperty("campaign-unlock-all-gates", String.valueOf(cfg.campaignUnlockAllGates));
+            p.setProperty("campaign-allow-attack-neutral", String.valueOf(cfg.campaignAllowAttackNeutral));
             try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
                 p.store(osw, "ss-server");
             } catch (IOException ignored) {}
