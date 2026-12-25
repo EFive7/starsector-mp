@@ -21,6 +21,7 @@ import com.fs.starfarer.api.campaign.listeners.CurrentLocationChangedListener;
 import com.fs.starfarer.api.campaign.listeners.FleetSpawnListener;
 import com.fs.starfarer.api.campaign.listeners.RefitScreenListener;
 import com.fs.starfarer.api.characters.AbilityPlugin;
+import com.fs.starfarer.api.characters.MutableCharacterStatsAPI;
 import com.fs.starfarer.api.characters.OfficerDataAPI;
 import com.fs.starfarer.api.characters.PersonAPI;
 import com.fs.starfarer.api.combat.ShipHullSpecAPI;
@@ -128,6 +129,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
     private boolean pendingOrbitApply = false;
     private boolean wasLocalUiBlocking = false;
     private long suppressRosterApplyUntilNs = 0L;
+    private long suppressRosterPushUntilNs = 0L;
 
     static final class BattleInviteEntry {
         int encounterId;
@@ -447,6 +449,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
         pendingOrbitApply = false;
         wasLocalUiBlocking = false;
         suppressRosterApplyUntilNs = 0L;
+        suppressRosterPushUntilNs = 0L;
         pendingDespawn.clear();
         clearReplicaFleets();
         clearPendingInvite();
@@ -532,6 +535,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
         creditsBeforeMarket = Float.NaN;
         suppressCreditOverwriteUntilNs = 0L;
         suppressRosterApplyUntilNs = 0L;
+        suppressRosterPushUntilNs = 0L;
         localRosterPushVersion = 0;
         lastSyncedFleetSig = "";
         lastFleetSigCheckNs = 0L;
@@ -830,6 +834,9 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
     public void reportPlayerClosedMarket(MarketAPI market) {
         marketOpen = false;
         creditsBeforeMarket = Float.NaN;
+        if (System.nanoTime() >= suppressRosterPushUntilNs) {
+            flushLocalRosterIfDirty(Global.getSector(), activeNet);
+        }
     }
 
     @Override
@@ -977,6 +984,17 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
         net.sendCoopRoster(data);
     }
 
+    void flushLocalRosterIfDirty(SectorAPI sector, MpClientNetwork net) {
+        if (!active || !initializedRoster || !hasTaskForce || sector == null || net == null || !net.isConnected()) return;
+        CampaignFleetAPI pf = sector.getPlayerFleet();
+        FleetDataAPI fd = pf != null ? pf.getFleetData() : null;
+        if (fd == null || fd.getNumMembers() <= 0) return;
+        String sig = computeFleetSignature(fd);
+        if (!sig.equals(lastSyncedFleetSig)) {
+            sendLocalRosterToHost(sector, net);
+        }
+    }
+
     private static String computeFleetSignature(FleetDataAPI fd) {
         if (fd == null) return "";
         StringBuilder sb = new StringBuilder();
@@ -986,46 +1004,91 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
             sb.append(m.getHullSpec() != null ? m.getHullSpec().getHullId() : "").append('|');
             sb.append(m.getShipName() != null ? m.getShipName() : "").append('|');
             sb.append(m.isFlagship() ? '1' : '0').append('|');
+            sb.append(m.isMothballed() ? '1' : '0').append('|');
+            sb.append(m.getPersonalityOverride() != null ? m.getPersonalityOverride() : "").append('|');
             PersonAPI cap = m.getCaptain();
-            sb.append(cap != null && cap.getId() != null ? cap.getId() : "").append('|');
-            ShipVariantAPI v = m.getVariant();
-            if (v != null) {
-                sb.append(v.getNumFluxVents()).append(':').append(v.getNumFluxCapacitors()).append(':');
-                List<String> wSlots = v.getNonBuiltInWeaponSlots();
-                if (wSlots != null && !wSlots.isEmpty()) {
-                    List<String> sortedSlots = new ArrayList<>(wSlots);
-                    Collections.sort(sortedSlots);
-                    for (String s : sortedSlots) {
-                        String wid = v.getWeaponId(s);
-                        if (wid != null && !wid.isEmpty()) {
-                            sb.append(s).append('=').append(wid).append(',');
+            if (cap != null && !cap.isPlayer()) {
+                List<String> skills = new ArrayList<>();
+                MutableCharacterStatsAPI stats = cap.getStats();
+                if (stats != null && stats.getSkillsCopy() != null) {
+                    for (MutableCharacterStatsAPI.SkillLevelAPI sl : stats.getSkillsCopy()) {
+                        if (sl != null && sl.getSkill() != null && sl.getLevel() > 0f) {
+                            skills.add(sl.getSkill().getId() + "=" + sl.getLevel());
                         }
                     }
                 }
-                if (v.getWeaponGroups() != null) {
-                    for (com.fs.starfarer.api.loading.WeaponGroupSpec wg : v.getWeaponGroups()) {
-                        if (wg == null) continue;
-                        sb.append(wg.isAutofireOnByDefault() ? 'A' : 'M');
-                        if (wg.getSlots() != null) {
-                            for (String gs : wg.getSlots()) {
-                                sb.append(gs).append('+');
-                            }
-                        }
-                        sb.append('/');
+                if (!cap.isDefault() || cap.isAICore() || !skills.isEmpty()) {
+                    if (cap.getName() != null) {
+                        sb.append(cap.getName().getFirst() != null ? cap.getName().getFirst() : "").append(' ');
+                        sb.append(cap.getName().getLast() != null ? cap.getName().getLast() : "");
                     }
-                }
-                appendSortedSet(sb, v.getSMods());
-                appendSortedSet(sb, v.getPermaMods());
-                appendSortedSet(sb, v.getNonBuiltInHullmods());
-                if (v.getWings() != null) {
-                    for (String w : v.getWings()) {
-                        sb.append(w != null ? w : "").append(',');
+                    sb.append('#').append(cap.getPersonalityAPI() != null && cap.getPersonalityAPI().getId() != null ? cap.getPersonalityAPI().getId() : "");
+                    sb.append('#').append(cap.getAICoreId() != null ? cap.getAICoreId() : "");
+                    if (stats != null) {
+                        sb.append('#').append(stats.getLevel()).append('#');
                     }
+                    Collections.sort(skills);
+                    for (String sk : skills) sb.append(sk).append(',');
                 }
             }
+            sb.append('|');
+            appendVariantSignature(sb, m.getVariant());
             sb.append(';');
         }
         return sb.toString();
+    }
+
+    private static void appendVariantSignature(StringBuilder sb, ShipVariantAPI v) {
+        if (v == null) {
+            sb.append("null");
+            return;
+        }
+        sb.append(v.getNumFluxVents()).append(':').append(v.getNumFluxCapacitors()).append(':');
+        List<String> wSlots = v.getNonBuiltInWeaponSlots();
+        if (wSlots != null && !wSlots.isEmpty()) {
+            List<String> sortedSlots = new ArrayList<>(wSlots);
+            Collections.sort(sortedSlots);
+            for (String s : sortedSlots) {
+                String wid = v.getWeaponId(s);
+                if (wid != null && !wid.isEmpty()) {
+                    sb.append(s).append('=').append(wid).append(',');
+                }
+            }
+        }
+        if (v.getWeaponGroups() != null) {
+            for (com.fs.starfarer.api.loading.WeaponGroupSpec wg : v.getWeaponGroups()) {
+                if (wg == null) continue;
+                sb.append(wg.isAutofireOnByDefault() ? 'A' : 'M');
+                if (wg.getSlots() != null) {
+                    for (String gs : wg.getSlots()) {
+                        sb.append(gs).append('+');
+                    }
+                }
+                sb.append('/');
+            }
+        }
+        appendSortedSet(sb, v.getSMods());
+        appendSortedSet(sb, v.getSModdedBuiltIns());
+        appendSortedSet(sb, v.getPermaMods());
+        appendSortedSet(sb, v.getNonBuiltInHullmods());
+        appendSortedSet(sb, v.getSuppressedMods());
+        if (v.getWings() != null) {
+            for (String w : v.getWings()) {
+                sb.append(w != null ? w : "").append(',');
+            }
+        }
+        sb.append('{');
+        List<String> modSlots = v.getModuleSlots();
+        if (modSlots != null && !modSlots.isEmpty()) {
+            List<String> sortedModSlots = new ArrayList<>(modSlots);
+            Collections.sort(sortedModSlots);
+            for (String ms : sortedModSlots) {
+                sb.append(ms).append('=');
+                appendVariantSignature(sb, v.getModuleVariant(ms));
+                sb.append('|');
+            }
+        }
+        sb.append('}');
     }
 
     private static void appendSortedSet(StringBuilder sb, java.util.Collection<String> mods) {
@@ -1180,12 +1243,9 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
 
         interpolateReplicas(sector, pf, amount);
 
-        if (initializedRoster && hasTaskForce && !marketOpen && nowNs - lastFleetSigCheckNs >= 1_000_000_000L) {
+        if (initializedRoster && hasTaskForce && !marketOpen && nowNs >= suppressRosterPushUntilNs && nowNs - lastFleetSigCheckNs >= 1_000_000_000L) {
             lastFleetSigCheckNs = nowNs;
-            String sig = computeFleetSignature(pf.getFleetData());
-            if (!sig.equals(lastSyncedFleetSig)) {
-                sendLocalRosterToHost(sector, net);
-            }
+            flushLocalRosterIfDirty(sector, net);
         }
 
         if (!pf.isInHyperspaceTransition() && nowNs - lastPoseSentNs >= 50_000_000L) {
@@ -1517,7 +1577,11 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
             lastRosterVersion = roster.rosterVersion;
             return;
         }
+        boolean wasInitialized = initializedRoster;
         lastRosterVersion = roster.rosterVersion;
+        if (wasInitialized) {
+            suppressRosterPushUntilNs = System.nanoTime() + 1_200_000_000L;
+        }
         CampaignFleetAPI pf = sector.getPlayerFleet();
         if (pf == null || pf.getFleetData() == null) return;
 
@@ -1546,7 +1610,7 @@ final class FriendSameSaveController implements FleetSpawnListener, CurrentLocat
                         rebuilt.getVariant().setSource(VariantSource.REFIT);
                     }
                     PersonAPI cap = rebuilt.getCaptain();
-                    if (cap != null && !cap.isDefault() && !cap.isPlayer()) {
+                    if (md.captain != null && cap != null && !cap.isPlayer()) {
                         fd.addOfficer(cap);
                     }
                     fd.addFleetMember(rebuilt);

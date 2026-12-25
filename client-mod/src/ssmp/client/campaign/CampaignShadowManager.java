@@ -307,6 +307,7 @@ public final class CampaignShadowManager implements EveryFrameScript, CampaignIn
                 || hostFleetId == null || hostFleetId.isEmpty()) {
             return;
         }
+        activeInstance.sameSaveController.flushLocalRosterIfDirty(Global.getSector(), activeInstance.network);
         ShadowCampaignState.ShadowCmd cmd = new ShadowCampaignState.ShadowCmd();
         cmd.cmdType = ShadowCampaignState.CMD_ENGAGE_FLEET;
         cmd.paramByte = (byte) (forceHostile ? 1 : 0);

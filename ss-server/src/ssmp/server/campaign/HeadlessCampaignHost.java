@@ -1066,8 +1066,9 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         CampaignBattleBundle bundle;
         try {
             bundle = CampaignBattleBundle.fromCompressedBytes(data.bundleBytes);
-            MemberCodec.validateVanillaBundle(bundle);
-        } catch (Exception ignored) {
+            MemberCodec.validateSingleTeamRosterBundle(bundle);
+        } catch (Exception ex) {
+            System.err.println("[ss-server] Rejected coop roster from " + playerName + ": " + ex.getMessage());
             return;
         }
         if (bundle == null || bundle.members.isEmpty()) return;
@@ -1099,6 +1100,25 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
                 if (md.shipName != null && !md.shipName.isEmpty()) {
                     ex.setShipName(md.shipName);
                 }
+                ex.setPersonalityOverride(md.personalityOverride != null && !md.personalityOverride.isEmpty() ? md.personalityOverride : null);
+                if (md.captain != null) {
+                    PersonAPI cap = MemberCodec.rebuildPerson(md.captain);
+                    if (cap != null) {
+                        if (!cap.isPlayer()) {
+                            boolean hasOfficer = false;
+                            for (OfficerDataAPI existingOd : tfData.getOfficersCopy()) {
+                                if (existingOd != null && existingOd.getPerson() == cap) {
+                                    hasOfficer = true;
+                                    break;
+                                }
+                            }
+                            if (!hasOfficer) tfData.addOfficer(cap);
+                        }
+                        ex.setCaptain(cap);
+                    }
+                } else if (ex.getCaptain() != null && !ex.getCaptain().isPlayer()) {
+                    ex.setCaptain(null);
+                }
                 ex.setFlagship(md.flagship, false);
                 if (ex.getStatus() != null) {
                     ex.getStatus().setHullFraction(Math.max(0.01f, Math.min(1f, md.hullFraction)));
@@ -1118,7 +1138,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
                     rebuilt.getVariant().setSource(VariantSource.REFIT);
                 }
                 PersonAPI cap = rebuilt.getCaptain();
-                if (cap != null && !cap.isDefault() && !cap.isPlayer()) {
+                if (md.captain != null && cap != null && !cap.isPlayer()) {
                     boolean hasOfficer = false;
                     for (OfficerDataAPI existingOd : tfData.getOfficersCopy()) {
                         if (existingOd != null && existingOd.getPerson() == cap) {
@@ -1147,7 +1167,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         }
         for (OfficerDataAPI od : new ArrayList<>(tfData.getOfficersCopy())) {
             if (od != null && od.getPerson() != null
-                    && !od.getPerson().isDefault() && !od.getPerson().isPlayer()
+                    && !od.getPerson().isPlayer()
                     && !usedOfficers.contains(od.getPerson())) {
                 tfData.removeOfficer(od.getPerson());
             }
@@ -1497,7 +1517,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         if (slot != null && slot.sameSaveMode) {
             slot.rosterDirty = true;
             slot.rosterForceTeleport = fleetWiped;
-            slot.suppressFriendRosterUntilMs = System.currentTimeMillis() + 2500L;
+            slot.suppressFriendRosterUntilMs = System.currentTimeMillis() + 1000L;
         }
     }
 
@@ -1751,7 +1771,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         slot.lastLocationId = null;
         slot.rosterDirty = true;
         slot.rosterForceTeleport = true;
-        slot.suppressFriendRosterUntilMs = System.currentTimeMillis() + 2500L;
+        slot.suppressFriendRosterUntilMs = System.currentTimeMillis() + 1000L;
         return tf;
     }
 

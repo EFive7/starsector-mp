@@ -284,6 +284,18 @@ public final class MemberCodec {
         return member;
     }
 
+    public static void validateSingleTeamRosterBundle(CampaignBattleBundle bundle) throws IOException {
+        if (bundle == null || bundle.members.isEmpty()) throw new IOException("Empty roster bundle");
+        int expectedId = 1;
+        for (CampaignBattleBundle.MemberData m : bundle.members) {
+            if (m.shipId != expectedId++) throw new IOException("Invalid ship id in roster bundle");
+            if (m.teamId != 0) throw new IOException("Invalid team id in roster bundle");
+            validateVariant(m.variant);
+            validatePerson(m.captain);
+        }
+        validatePerson(bundle.teamACommander);
+    }
+
     public static void validateVanillaBundle(CampaignBattleBundle bundle) throws IOException {
         if (bundle == null || bundle.members.isEmpty()) throw new IOException("Empty campaign bundle");
         boolean hasA = false, hasB = false;
