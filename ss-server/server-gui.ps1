@@ -414,7 +414,7 @@ function Quote-Arg([string]$s) {
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Starsector-MP (SS-MP) v0.3.1 开服助手"
+$form.Text = "Starsector-MP (SS-MP) v0.3.2 开服助手"
 $form.ClientSize = New-Object System.Drawing.Size(1024, 728)
 $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None
 $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedSingle
@@ -428,7 +428,7 @@ $pnlHeader = New-HudPanel 14 12 996 50 $cCyan
 $pnlHeader.BackColor = $cPanelAlt
 $form.Controls.Add($pnlHeader)
 
-$lblTitle = New-HudLabel "SS-MP v0.3.1 专用服务端开服助手" 16 11 400 28 $cCyan $fontTitle
+$lblTitle = New-HudLabel "SS-MP v0.3.2 专用服务端开服助手" 16 11 400 28 $cCyan $fontTitle
 $pnlHeader.Controls.Add($lblTitle)
 
 $lblSubTitle = New-HudLabel "零命令行配置 · 自动识别存档 · 一键生成队友连接码" 370 16 420 22 $cMuted $fontMain

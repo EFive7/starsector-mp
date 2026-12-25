@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3.1
+# Starsector Multiplayer (SS-MP) v0.3.2
 
 **简体中文** | [English](README_EN.md)
 
@@ -9,6 +9,15 @@
 SS-MP v0.3 采用「**专用无头权威战役服 + 独立特遣队 + 并发多战场 Worker**」架构。所有玩家以平等身份接入由 `ss-server` 权威托管的同一个真引擎星域，无需任何玩家挂机充当房主；大家可在原生大地图上各自自由探索、贸易与接战，同时随时切入队友战局驰援或观战。
 
 > **适用版本**：仅支持纯原版 **Starsector 0.98a-RC8**。服务端与所有客户端的游戏本体及 Mod 须保持一致（当前暂勿混装第三方船包、武器包或大型势力 Mod）。
+
+---
+
+## v0.3.2 更新内容
+
+- **修复战役联机改装配、加减船与军官无法同步至服务端的问题**：
+  - 新增单方编成校验 `MemberCodec.validateSingleTeamRosterBundle`，修复服务端 `onCoopRoster` 误用双边战斗校验导致所有玩家舰队改动包被静默丢弃的问题（同时增加拒绝原因日志）；
+  - 修复既有舰船军官与性格覆盖同步及原版 `Person.isDefault()` 误判导致重建军官无法注册/清空的问题；
+  - 补全客户端递归装配签名（含 `suppressedMods`、`sModdedBuiltIns`、多模块子装配 `moduleSlots`、封存状态与军官技能），并在关闭市场及发起接战前主动刷写未同步改动，缩短战后编成抑制窗口避免早改被吞。
 
 ---
 
@@ -81,7 +90,7 @@ starsector-mp/
   2. 放入纯原版存档并编辑 `server.properties` 后，放行单个 TCP `25565`，运行 `./start-server.sh /opt/starsector`（自动 `xvfb-run`），推荐配合 `tmux` 或 `systemd` 常驻。
 
 ### 2. 客户端安装与进服（`ss-mp-client`）
-1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.1`）。
+1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.2`）。
 2. **推荐**直接双击 `Starsector\mods\ss-mp-client\start-coop-client.bat` 启动游戏（会在后台静默拉起存档同步守护进程，随游戏退出自动关闭）。
 3. 主菜单按 `F10`（或点击左下角入口），填写**互不重名**的玩家昵称，或直接点击 `PASTE` 粘贴房主发来的 `IP:端口#指纹`，按需填入房间口令并保存。
 4. 进入任意本地存档大地图后按 `F7` -> 选择「一键拉取服务端最新共享存档」，自动写入独立槽位 `save_ssmp_coop` 并打开读档界面；读取该共享存档后再次按 `F7` -> 选择「接入 v0.3 专用无头服务端联机」即可生成独立特遣队。

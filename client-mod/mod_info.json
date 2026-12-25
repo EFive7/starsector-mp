@@ -2,7 +2,7 @@
   "id": "ss_mp_client",
   "name": "Starsector Multiplayer Client (SS-MP)",
   "author": "SS-MP",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Starsector 0.98a-RC8 纯原版实时权威多人联机 Mod（支持 v0.3 专用无头战役服与 Win/Linux 部署、Windows 图形开服助手、并发多战场 Worker、独立/共享钱包、全服悬赏与星门同步、可热切换强攻中立开关及 F6 聊天指令）。",
   "gameVersion": "0.98a-RC8",
   "jars": [

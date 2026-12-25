@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3.1
+# Starsector Multiplayer (SS-MP) v0.3.2
 
 [简体中文](README.md) | **English**
 
@@ -9,6 +9,15 @@
 SS-MP v0.3 uses a **Dedicated Headless Authoritative Campaign Server + Independent Player Task Forces + Concurrent Battle Workers** architecture. Every player joins the same authoritative sector hosted by `ss-server` on equal footing—nobody needs to stay online as a dedicated campaign host. Players explore, trade, and fight independently on the native Starsector campaign map, while being able to jump into teammates' ongoing battles at any time to assist or spectate.
 
 > **Supported Version**: Vanilla **Starsector 0.98a-RC8** only. The server and all clients must run the exact same game version and mod setup (third-party ship, weapon, or major faction mods are not supported yet).
+
+---
+
+## What's New in v0.3.2
+
+- **Fixed campaign fleet refits, ship add/remove, and officer sync not persisting to the server**:
+  - Added `MemberCodec.validateSingleTeamRosterBundle` so `HeadlessCampaignHost.onCoopRoster` no longer rejects player-only (`teamId == 0`) roster packets with the two-sided combat validator (and logs any rejection reason instead of dropping silently);
+  - Synced officer (`captain`) and `personalityOverride` changes on existing ships, fixing the vanilla `Person.isDefault()` portrait trap that blocked registering and clearing rebuilt officers;
+  - Expanded recursive fleet signature tracking (`suppressedMods`, `sModdedBuiltIns`, multi-module `moduleSlots`, mothballed state, officer skills/personality), flushed dirty rosters on market close and before engaging, and shortened the post-battle roster suppression window.
 
 ---
 
@@ -81,7 +90,7 @@ Download the release archives from [Releases](../../releases) (`Client`, `Server
   2. Place your vanilla save in `saves/`, edit `server.properties`, allow TCP `25565`, and launch `./start-server.sh /opt/starsector` (recommended under `tmux` or `systemd`).
 
 ### 2. Client Installation & Joining (`ss-mp-client`)
-1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.1`) in the launcher.
+1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.2`) in the launcher.
 2. **Recommended**: Launch the game by double-clicking `Starsector\mods\ss-mp-client\start-coop-client.bat` (starts the background save-sync daemon silently and exits automatically with the game).
 3. In the main menu, press `F10` (or click the bottom-left button) to set a unique player name and paste the host's `IP:Port#Fingerprint` string (or enter host/port/fingerprint manually) plus access token, then save.
 4. Load into any campaign map, press `F7` -> pull the latest shared server save (stored safely in `save_ssmp_coop`), load that save, then press `F7` -> join the v0.3 dedicated headless server to spawn your task force.
