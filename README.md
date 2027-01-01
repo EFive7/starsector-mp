@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3.2
+# Starsector Multiplayer (SS-MP) v0.3.3
 
 **简体中文** | [English](README_EN.md)
 
@@ -9,6 +9,15 @@
 SS-MP v0.3 采用「**专用无头权威战役服 + 独立特遣队 + 并发多战场 Worker**」架构。所有玩家以平等身份接入由 `ss-server` 权威托管的同一个真引擎星域，无需任何玩家挂机充当房主；大家可在原生大地图上各自自由探索、贸易与接战，同时随时切入队友战局驰援或观战。
 
 > **适用版本**：仅支持纯原版 **Starsector 0.98a-RC8**。服务端与所有客户端的游戏本体及 Mod 须保持一致（当前暂勿混装第三方船包、武器包或大型势力 Mod）。
+
+---
+
+## v0.3.3 更新内容
+
+- **定时自动存档改为静默落盘**：`campaign-autosave-minutes`（默认 10 分钟）不再无故广播 `CMD_SAVE_READY` 强制在线客户端 `quickLoad()` 重进；仅真实 `S:`/`C:` 结构/殖民漂移或管理员手动 `campaign save` 才通知在线玩家热对齐。
+- **根治锚点舰队断供与“舰队四散溃逃被捞起并扣钱”**：服务端持续维护隐藏锚点舰队健康与补给（船体 100%、CR ≥ 70%、补给/燃料/船员充足且至少保留 1 艘有效舰船）；客户端 `applyCoopRoster` 改为先加后删永不跌至 0 舰，并对非市场星币差值同步增加 `hasTaskForce` 与无弹窗防护。
+- **修复装配存读档丢失与热对齐清空货物/重置舰船**：`MemberCodec.rebuildVariant`（含多模块子装配）与备用舰统一设置 `VariantSource.REFIT` 防止 `campaign.xml` 存读档回退；客户端编队同步改为按 `memberId` + `hullId` 就地增量比对、UI/市场打开期间延后应用、武器组模式纳入签名，并在热对齐读档前主动刷写脏编队且通过临时快照保留非补给/燃料/船员货物（武器、战机、商品与特殊物品）。
+- **消除同步重置新手操作提示弹窗**：服务端自动禁用 `CampaignHelpManager`、写满 23 项 `doNotShow` 与 `shownWelcome`，加载规范化时立即落盘，避免每次同步重置进货舱、低战备等新手提示。
 
 ---
 
@@ -90,7 +99,7 @@ starsector-mp/
   2. 放入纯原版存档并编辑 `server.properties` 后，放行单个 TCP `25565`，运行 `./start-server.sh /opt/starsector`（自动 `xvfb-run`），推荐配合 `tmux` 或 `systemd` 常驻。
 
 ### 2. 客户端安装与进服（`ss-mp-client`）
-1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.2`）。
+1. 将 `ss-mp-client` 复制到 `Starsector\mods\ss-mp-client\`，在游戏启动器中勾选启用 `Starsector Multiplayer Client (SS-MP)`（`0.3.3`）。
 2. **推荐**直接双击 `Starsector\mods\ss-mp-client\start-coop-client.bat` 启动游戏（会在后台静默拉起存档同步守护进程，随游戏退出自动关闭）。
 3. 主菜单按 `F10`（或点击左下角入口），填写**互不重名**的玩家昵称，或直接点击 `PASTE` 粘贴房主发来的 `IP:端口#指纹`，按需填入房间口令并保存。
 4. 进入任意本地存档大地图后按 `F7` -> 选择「一键拉取服务端最新共享存档」，自动写入独立槽位 `save_ssmp_coop` 并打开读档界面；读取该共享存档后再次按 `F7` -> 选择「接入 v0.3 专用无头服务端联机」即可生成独立特遣队。

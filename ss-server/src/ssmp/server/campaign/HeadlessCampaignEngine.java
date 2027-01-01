@@ -2,16 +2,24 @@ package ssmp.server.campaign;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
+import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.FactionAPI;
+import com.fs.starfarer.api.campaign.FleetDataAPI;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.StarSystemAPI;
 import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.combat.ShipVariantAPI;
+import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.fleet.FleetMemberType;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
+import com.fs.starfarer.api.loading.VariantSource;
 import com.fs.starfarer.api.util.FaderUtil;
 import com.fs.starfarer.campaign.CampaignEngine;
+import com.fs.starfarer.campaign.CampaignHelpManager;
+import com.fs.starfarer.campaign.fleet.CampaignFleet;
 import com.fs.starfarer.campaign.save.CampaignGameManager;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -72,6 +80,7 @@ public final class HeadlessCampaignEngine {
     private boolean active = false;
     private boolean paused = false;
     private boolean fastForward = false;
+    private boolean normalizedOnLoad = false;
 
     public HeadlessCampaignEngine() {
         try {
@@ -183,6 +192,10 @@ public final class HeadlessCampaignEngine {
         this.fastForward = fastForward;
     }
 
+    public boolean wasNormalizedOnLoad() {
+        return normalizedOnLoad;
+    }
+
     public CampaignEngine getEngine() {
         return engine;
     }
@@ -227,11 +240,14 @@ public final class HeadlessCampaignEngine {
             setListenerMethod.invoke(loadedEngine, listenerProxy);
             loadedEngine.setPaused(paused);
 
+            boolean helpChanged = suppressCampaignHelp(loadedEngine);
+            boolean anchorChanged = maintainAnchorPlayerFleet(loadedSector);
             parkAnchorPlayerFleet(loadedSector);
 
             this.engine = loadedEngine;
             this.sector = loadedSector;
             this.loadedSaveName = cleanName;
+            this.normalizedOnLoad = helpChanged || anchorChanged;
             this.active = true;
             return saveDir;
         } catch (IOException ioe) {
@@ -241,8 +257,152 @@ public final class HeadlessCampaignEngine {
         }
     }
 
+    public boolean suppressCampaignHelp(CampaignEngine targetEngine) {
+        if (targetEngine == null) return false;
+        CampaignHelpManager help = targetEngine.getCampaignHelp();
+        if (help == null) return false;
+        boolean changed = help.isEnabled();
+        help.setEnabled(false);
+        String[] keys = new String[]{
+                CampaignHelpManager.OPEN_TRADE,
+                CampaignHelpManager.HYPER_STORM,
+                CampaignHelpManager.DEPLOY_CRITICAL_CR,
+                CampaignHelpManager.DEPLOY_LOW_CR,
+                CampaignHelpManager.DEPLOY_COSTS_CR,
+                CampaignHelpManager.WEAPON_GROUPS,
+                CampaignHelpManager.BOUGHT_SHIP,
+                CampaignHelpManager.BOUGHT_WING,
+                CampaignHelpManager.REFIT_ON_STATION,
+                CampaignHelpManager.LOOT_OVER_CAPACITY,
+                CampaignHelpManager.OVER_CARGO_CAPACITY,
+                CampaignHelpManager.OVER_FUEL_CAPACITY,
+                CampaignHelpManager.OVER_CREW_CAPACITY,
+                CampaignHelpManager.LOW_FUEL,
+                CampaignHelpManager.LOW_SUPPLIES,
+                CampaignHelpManager.NOT_ENOUGH_CREW,
+                CampaignHelpManager.SOME_CRITICAL_CR,
+                CampaignHelpManager.ALL_CRITICAL_CR,
+                CampaignHelpManager.SOME_LOW_CR,
+                CampaignHelpManager.INCREASED_SUPPLY_USE_AFTER_BATTLE,
+                CampaignHelpManager.RISK_OF_ACCIDENTS,
+                CampaignHelpManager.ENTERED_HYPERSPACE,
+                CampaignHelpManager.REFIT_CR_LOSS
+        };
+        for (String key : keys) {
+            if (key != null) help.setDoNotShow(key);
+        }
+        try {
+            Field f = CampaignHelpManager.class.getDeclaredField("shownWelcome");
+            f.setAccessible(true);
+            if (!f.getBoolean(help)) {
+                f.setBoolean(help, true);
+                changed = true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return changed;
+    }
+
+    public boolean maintainAnchorPlayerFleet(SectorAPI targetSector) {
+        if (targetSector == null) return false;
+        CampaignFleetAPI pf = targetSector.getPlayerFleet();
+        if (pf == null || pf.getFleetData() == null) return false;
+        boolean changed = false;
+        FleetDataAPI fd = pf.getFleetData();
+        boolean valid = (pf instanceof CampaignFleet)
+                ? ((CampaignFleet) pf).isValidPlayerFleet()
+                : (fd.getNumMembers() > 0);
+        if (!valid) {
+            ShipVariantAPI v = Global.getSettings().getVariant("lasher_Standard");
+            if (v == null) v = Global.getSettings().getVariant("kite_original");
+            if (v != null) {
+                ShipVariantAPI clone = v.clone();
+                clone.setSource(VariantSource.REFIT);
+                FleetMemberAPI m = Global.getSettings().createFleetMember(FleetMemberType.SHIP, clone);
+                m.setOwner(0);
+                m.setAlly(false);
+                m.setFlagship(true, false);
+                if (m.getRepairTracker() != null) {
+                    m.getRepairTracker().setMothballed(false);
+                    m.getRepairTracker().setCrashMothballed(false);
+                    m.getRepairTracker().setCR(0.7f);
+                }
+                if (m.getStatus() != null) {
+                    m.getStatus().setHullFraction(1f);
+                }
+                m.updateStats();
+                float crew = Math.max(1f, m.getMinCrew());
+                if (m.getCrewComposition() != null) {
+                    m.getCrewComposition().setCrew(crew);
+                }
+                fd.addFleetMember(m);
+                fd.ensureHasFlagship();
+                fd.syncIfNeeded();
+                changed = true;
+            }
+        }
+        for (FleetMemberAPI m : fd.getMembersListCopy()) {
+            if (m == null) continue;
+            if (m.getRepairTracker() != null) {
+                if (m.getRepairTracker().isMothballed()) {
+                    m.getRepairTracker().setMothballed(false);
+                    changed = true;
+                }
+                if (m.getRepairTracker().isCrashMothballed()) {
+                    m.getRepairTracker().setCrashMothballed(false);
+                    changed = true;
+                }
+                float targetCr = Math.max(0.7f, Math.min(1f, m.getRepairTracker().getMaxCR()));
+                if (targetCr <= 0.01f) targetCr = 0.7f;
+                if (m.getRepairTracker().getCR() < targetCr - 0.01f) {
+                    m.getRepairTracker().setCR(targetCr);
+                    changed = true;
+                }
+            }
+            if (m.getStatus() != null && m.getStatus().getHullFraction() < 0.995f) {
+                m.getStatus().setHullFraction(1f);
+                changed = true;
+            }
+            if (m.getVariant() != null && (m.getVariant().isStockVariant() || m.getVariant().getSource() == VariantSource.HULL)) {
+                ShipVariantAPI cloned = m.getVariant().clone();
+                cloned.setSource(VariantSource.REFIT);
+                m.setVariant(cloned, false, false);
+                changed = true;
+            }
+        }
+        CargoAPI c = pf.getCargo();
+        if (c != null) {
+            float maxCargo = Math.max(80f, c.getMaxCapacity());
+            float targetSup = Math.min(maxCargo * 0.45f, Math.max(80f, fd.getNumMembers() * 25f));
+            if (c.getSupplies() < targetSup * 0.5f) {
+                c.addSupplies(targetSup - c.getSupplies());
+                changed = true;
+            }
+            float maxFuel = Math.max(60f, c.getMaxFuel());
+            float targetFuel = Math.min(maxFuel * 0.6f, Math.max(40f, maxFuel * 0.5f));
+            if (c.getFuel() < targetFuel * 0.5f) {
+                c.addFuel(targetFuel - c.getFuel());
+                changed = true;
+            }
+            int minCrew = Math.max(10, (int) Math.ceil(fd.getMinCrew()));
+            int maxCrew = Math.max(minCrew, (int) Math.floor(c.getMaxPersonnel()));
+            int targetCrew = Math.min(maxCrew, Math.max(minCrew, (int) Math.ceil(minCrew * 1.15f)));
+            if (c.getCrew() < minCrew) {
+                c.addCrew(targetCrew - c.getCrew());
+                changed = true;
+            }
+        }
+        if (changed) {
+            fd.ensureHasFlagship();
+            fd.syncIfNeeded();
+            pf.forceSync();
+        }
+        return changed;
+    }
+
     public void parkAnchorPlayerFleet(SectorAPI targetSector) {
         if (targetSector == null) return;
+        maintainAnchorPlayerFleet(targetSector);
         CampaignFleetAPI pf = targetSector.getPlayerFleet();
         if (pf == null) return;
         pf.setHidden(true);
@@ -295,6 +455,8 @@ public final class HeadlessCampaignEngine {
                 : validateSaveName(loadedSaveName);
         File outDir = new File(getSavesRootDir(), targetName).getAbsoluteFile();
         try {
+            suppressCampaignHelp(engine);
+            maintainAnchorPlayerFleet(sector);
             unparkAnchorPlayerFleet(sector);
             engine.setSaveDirName(targetName);
             Object err = saveMethod.invoke(null, uiProxy);
@@ -319,6 +481,7 @@ public final class HeadlessCampaignEngine {
         active = false;
         paused = false;
         fastForward = false;
+        normalizedOnLoad = false;
         loadedSaveName = "";
         engine = null;
         sector = null;

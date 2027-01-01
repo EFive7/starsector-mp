@@ -262,6 +262,7 @@ final class TaskForceDialogPlugin implements InteractionDialogPlugin {
                 seed = FriendSameSaveController.readCommonMetaSeed();
             }
             manager.getSameSaveController().clearNewHostSaveReady();
+            manager.prepareBeforeHotAlignLoad(Global.getSector());
             SameSaveAutoSyncBridge.armAutoJoinAfterLoad(seed);
             dialog.dismiss();
             if (Global.getSector() != null && Global.getSector().getCampaignUI() != null) {
@@ -271,6 +272,7 @@ final class TaskForceDialogPlugin implements InteractionDialogPlugin {
         }
         if (OPT_FRIEND_HOT_ALIGN.equals(cmd)) {
             manager.getSameSaveController().clearNewHostSaveReady();
+            manager.prepareBeforeHotAlignLoad(Global.getSector());
             manager.requestFriendAutoDownload();
             dialog.dismiss();
             return;

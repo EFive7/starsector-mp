@@ -84,6 +84,7 @@ final class SameSaveAlignDialogPlugin implements InteractionDialogPlugin {
         if (OPT_ENABLE_AUTO.equals(cmd)) {
             MpClientConfig.saveAutoHotAlign(true);
         }
+        manager.prepareBeforeHotAlignLoad(sector);
         SameSaveAutoSyncBridge.armAutoJoinAfterLoad(seedString);
         dialog.dismiss();
         if (ui != null) {

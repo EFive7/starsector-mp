@@ -1,4 +1,4 @@
-# Starsector Multiplayer (SS-MP) v0.3.2
+# Starsector Multiplayer (SS-MP) v0.3.3
 
 [简体中文](README.md) | **English**
 
@@ -9,6 +9,15 @@
 SS-MP v0.3 uses a **Dedicated Headless Authoritative Campaign Server + Independent Player Task Forces + Concurrent Battle Workers** architecture. Every player joins the same authoritative sector hosted by `ss-server` on equal footing—nobody needs to stay online as a dedicated campaign host. Players explore, trade, and fight independently on the native Starsector campaign map, while being able to jump into teammates' ongoing battles at any time to assist or spectate.
 
 > **Supported Version**: Vanilla **Starsector 0.98a-RC8** only. The server and all clients must run the exact same game version and mod setup (third-party ship, weapon, or major faction mods are not supported yet).
+
+---
+
+## What's New in v0.3.3
+
+- **Silent periodic autosaves**: `campaign-autosave-minutes` (default 10 min) now saves to disk and refreshes the server cache silently without broadcasting `CMD_SAVE_READY` to force online clients to `quickLoad()`; hot-align notifications are reserved for real `S:`/`C:` structural/colony drift or manual `campaign save`.
+- **Fixed false fleet-wiped rescue popups & credit loss**: Server continuously maintains the hidden anchor fleet (100% hull, CR ≥ 70%, replenished supplies/fuel/crew, at least 1 valid ship); client `applyCoopRoster` adds new ships before removing old ones so player fleet count never hits 0, and non-market credit-delta sync is guarded against open dialogs and empty fleets.
+- **Fixed refit persistence & cargo preservation during hot-align**: `MemberCodec.rebuildVariant` (including recursive module variants) and fallback/visual ships now enforce `VariantSource.REFIT` so `campaign.xml` saves keep refits; client roster sync reconciles in-place by `memberId` + `hullId`, defers updates while Refit/Market/Dialog UI is open, includes weapon-group mode in signatures, and flushes dirty rosters while preserving non-supply/fuel/crew cargo (weapons, fighters, commodities, special items) across `quickLoad()`.
+- **Stopped tutorial popups resetting on sync**: Server disables `CampaignHelpManager`, marks all 23 built-in help keys as `doNotShow` and `shownWelcome = true`, and persists the normalized save on load so cargo/low-CR help prompts stop reappearing.
 
 ---
 
@@ -90,7 +99,7 @@ Download the release archives from [Releases](../../releases) (`Client`, `Server
   2. Place your vanilla save in `saves/`, edit `server.properties`, allow TCP `25565`, and launch `./start-server.sh /opt/starsector` (recommended under `tmux` or `systemd`).
 
 ### 2. Client Installation & Joining (`ss-mp-client`)
-1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.2`) in the launcher.
+1. Copy `ss-mp-client` to `Starsector\mods\ss-mp-client\` and enable `Starsector Multiplayer Client (SS-MP)` (`0.3.3`) in the launcher.
 2. **Recommended**: Launch the game by double-clicking `Starsector\mods\ss-mp-client\start-coop-client.bat` (starts the background save-sync daemon silently and exits automatically with the game).
 3. In the main menu, press `F10` (or click the bottom-left button) to set a unique player name and paste the host's `IP:Port#Fingerprint` string (or enter host/port/fingerprint manually) plus access token, then save.
 4. Load into any campaign map, press `F7` -> pull the latest shared server save (stored safely in `save_ssmp_coop`), load that save, then press `F7` -> join the v0.3 dedicated headless server to spawn your task force.

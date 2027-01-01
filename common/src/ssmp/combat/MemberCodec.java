@@ -9,6 +9,7 @@ import com.fs.starfarer.api.combat.ShipHullSpecAPI;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.fleet.FleetMemberType;
+import com.fs.starfarer.api.loading.VariantSource;
 import com.fs.starfarer.api.loading.WeaponGroupSpec;
 import com.fs.starfarer.api.loading.WeaponGroupType;
 import java.io.IOException;
@@ -187,6 +188,7 @@ public final class MemberCodec {
         if (hull == null) throw new IllegalStateException("Unknown hull spec: " + d.hullId);
         String vid = (d.variantId != null && !d.variantId.isEmpty()) ? d.variantId : d.hullId + "_mp";
         ShipVariantAPI v = Global.getSettings().createEmptyVariant(vid, hull);
+        v.setSource(VariantSource.REFIT);
         if (d.displayName != null && !d.displayName.isEmpty()) v.setVariantDisplayName(d.displayName);
         v.setNumFluxVents(d.fluxVents);
         v.setNumFluxCapacitors(d.fluxCapacitors);

@@ -277,6 +277,12 @@ public final class CampaignShadowManager implements EveryFrameScript, CampaignIn
         return !localSeed.isEmpty() && localSeed.equals(metaSeed);
     }
 
+    void prepareBeforeHotAlignLoad(SectorAPI sector) {
+        if (isFriendSameSaveActive()) {
+            sameSaveController.prepareBeforeHotAlignLoad(sector, network);
+        }
+    }
+
     void openAlignGuideDialog(int saveId, int kb, String hostName, String seed, String driftReason) {
         SectorAPI sector = Global.getSector();
         if (sector == null || sector.getPlayerFleet() == null || sector.getCampaignUI() == null) return;

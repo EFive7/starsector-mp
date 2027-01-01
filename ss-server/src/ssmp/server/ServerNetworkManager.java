@@ -1527,7 +1527,7 @@ public final class ServerNetworkManager {
         }
     }
 
-    public int publishLocalStoredSave(byte[] zipBytes, String fingerprint, String seedString, String hostName) {
+    public int updateLocalStoredSaveSilent(byte[] zipBytes, String fingerprint, String seedString, String hostName) {
         if (zipBytes == null || zipBytes.length == 0 || zipBytes.length > SaveTransferState.MAX_SAVE_BYTES) {
             return 0;
         }
@@ -1536,15 +1536,23 @@ public final class ServerNetworkManager {
         storedSaveFingerprint = fingerprint != null ? fingerprint : "";
         storedSaveSeed = seedString != null ? seedString : "";
         storedSaveHostName = hostName != null ? hostName : "";
+        return storedSaveId;
+    }
+
+    public int publishLocalStoredSave(byte[] zipBytes, String fingerprint, String seedString, String hostName) {
+        int saveId = updateLocalStoredSaveSilent(zipBytes, fingerprint, seedString, hostName);
+        if (saveId <= 0) {
+            return 0;
+        }
         ShadowCampaignState.ShadowCmd saveReady = new ShadowCampaignState.ShadowCmd();
         saveReady.cmdType = ShadowCampaignState.CMD_SAVE_READY;
-        saveReady.locationSeq = storedSaveId;
+        saveReady.locationSeq = saveId;
         saveReady.x = Math.max(1f, zipBytes.length / 1024f);
         saveReady.fromPlayerId = 0;
         saveReady.fromPlayerName = storedSaveHostName;
         saveReady.targetEntityId = storedSaveFingerprint;
         sendLocalShadowCmd(0, saveReady);
-        return storedSaveId;
+        return saveId;
     }
 
     public boolean startLocalDetachedBattle(

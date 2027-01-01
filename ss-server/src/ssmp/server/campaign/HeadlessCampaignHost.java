@@ -256,6 +256,9 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
 
         File saveDir = engine.load(saveDirName);
         initGateStateOnLoad(engine.getSector());
+        if (engine.wasNormalizedOnLoad()) {
+            saveDir = engine.save(null);
+        }
         HeadlessCampaignEngine.PackagedSave pkg = engine.packageSaveZip(saveDir);
         net.publishLocalStoredSave(pkg.zipBytes, pkg.fingerprint, pkg.seedString, config.campaignHostName);
         lastWorldFp = engine.computeWorldFingerprint();
@@ -283,22 +286,32 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
     }
 
     public synchronized File saveAndPublish(String saveDirName) throws IOException {
+        return saveAndPublish(saveDirName, true);
+    }
+
+    public synchronized File saveAndPublish(String saveDirName, boolean notifyClients) throws IOException {
         if (!isActive()) {
             throw new IllegalStateException("No active headless campaign");
         }
         flushAllProfilesToSector(engine.getSector());
         File outDir = engine.save(saveDirName);
         HeadlessCampaignEngine.PackagedSave pkg = engine.packageSaveZip(outDir);
-        int saveId = net.publishLocalStoredSave(pkg.zipBytes, pkg.fingerprint, pkg.seedString, config.campaignHostName);
         long nowMs = System.currentTimeMillis();
         net.refreshAllSessionHeartbeats(nowMs);
         lastAutosaveMs = nowMs;
-        lastWorldFp = engine.computeWorldFingerprint();
-        lastPublishedHardFp = extractHardFp(lastWorldFp);
-        pendingHardDriftPublish = false;
-        lastAutoDriftPublishMs = nowMs;
-        System.out.println("[ss-server] Headless campaign saved & published (#" + saveId + "): "
-                + outDir.getName() + " (" + (pkg.zipBytes.length / 1024) + " KB)");
+        if (notifyClients) {
+            int saveId = net.publishLocalStoredSave(pkg.zipBytes, pkg.fingerprint, pkg.seedString, config.campaignHostName);
+            lastWorldFp = engine.computeWorldFingerprint();
+            lastPublishedHardFp = extractHardFp(lastWorldFp);
+            pendingHardDriftPublish = false;
+            lastAutoDriftPublishMs = nowMs;
+            System.out.println("[ss-server] Headless campaign saved & published (#" + saveId + "): "
+                    + outDir.getName() + " (" + (pkg.zipBytes.length / 1024) + " KB)");
+        } else {
+            int saveId = net.updateLocalStoredSaveSilent(pkg.zipBytes, pkg.fingerprint, pkg.seedString, config.campaignHostName);
+            System.out.println("[ss-server] Headless campaign autosaved silently (#" + saveId + "): "
+                    + outDir.getName() + " (" + (pkg.zipBytes.length / 1024) + " KB)");
+        }
         return outDir;
     }
 
@@ -1638,7 +1651,7 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
             } else {
                 lastAutosaveMs = nowMs;
                 try {
-                    saveAndPublish(null);
+                    saveAndPublish(null, false);
                 } catch (Exception ex) {
                     System.err.println("[ss-server] Autosave failed: " + ex.getMessage());
                 }
@@ -2207,6 +2220,8 @@ public final class HeadlessCampaignHost implements LocalCampaignHost {
         try {
             ShipVariantAPI v = Global.getSettings().getVariant(variantId);
             if (v == null) return;
+            v = v.clone();
+            v.setSource(VariantSource.REFIT);
             FleetMemberAPI m = Global.getSettings().createFleetMember(FleetMemberType.SHIP, v);
             m.setOwner(0);
             m.setAlly(false);
